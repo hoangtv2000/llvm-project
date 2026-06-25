@@ -11,6 +11,9 @@
 #include "AffineMapDetail.h"
 #include "AttributeDetail.h"
 #include "IntegerSetDetail.h"
+#include "OpcodeExprDetail.h"
+#include "OpcodeListDetail.h"
+#include "OpcodeMapDetail.h"
 #include "TypeDetail.h"
 #include "mlir/IR/Action.h"
 #include "mlir/IR/AffineExpr.h"
@@ -22,6 +25,9 @@
 #include "mlir/IR/Dialect.h"
 #include "mlir/IR/ExtensibleDialect.h"
 #include "mlir/IR/IntegerSet.h"
+#include "mlir/IR/OpcodeExpr.h"
+#include "mlir/IR/OpcodeList.h"
+#include "mlir/IR/OpcodeMap.h"
 #include "mlir/IR/Location.h"
 #include "mlir/IR/OpImplementation.h"
 #include "mlir/IR/OperationSupport.h"
@@ -210,6 +216,13 @@ public:
   StorageUniquer affineUniquer;
 
   //===--------------------------------------------------------------------===//
+  // Opcode uniquing
+  //===--------------------------------------------------------------------===//
+
+  // Opcode expression, map and opcode flow uniquing.
+  StorageUniquer opcodeUniquer;
+
+  //===--------------------------------------------------------------------===//
   // Type uniquing
   //===--------------------------------------------------------------------===//
 
@@ -355,6 +368,22 @@ MLIRContext::MLIRContext(const DialectRegistry &registry, Threading setting)
   impl->affineUniquer.registerParametricStorageType<AffineDimExprStorage>();
   impl->affineUniquer.registerParametricStorageType<AffineMapStorage>();
   impl->affineUniquer.registerParametricStorageType<IntegerSetStorage>();
+
+  // Register the opcode storage objects with the uniquer.
+  impl->opcodeUniquer
+      .registerParametricStorageType<OpcodeBinaryOpExprStorage>();
+  impl->opcodeUniquer
+      .registerParametricStorageType<OpcodeConstantExprStorage>();
+  impl->opcodeUniquer.registerParametricStorageType<OpcodeDimExprStorage>();
+  impl->opcodeUniquer.registerParametricStorageType<OpcodeMapStorage>();
+  impl->opcodeUniquer.registerParametricStorageType<IntegerSetStorage>();
+  impl->opcodeUniquer
+      .registerParametricStorageType<OpcodeSendRecvIdExprStorage>();
+  impl->opcodeUniquer
+      .registerParametricStorageType<OpcodeSendIdPosExprStorage>();
+  impl->opcodeUniquer
+      .registerParametricStorageType<OpcodeSendLiteralExprStorage>();
+  impl->opcodeUniquer.registerParametricStorageType<OpcodeListStorage>();
 }
 
 MLIRContext::~MLIRContext() {
@@ -620,6 +649,7 @@ void MLIRContext::disableMultithreading(bool disable) {
 
   // Update the threading mode for each of the uniquers.
   impl->affineUniquer.disableMultithreading(disable);
+  impl->opcodeUniquer.disableMultithreading(disable);
   impl->attributeUniquer.disableMultithreading(disable);
   impl->typeUniquer.disableMultithreading(disable);
 
@@ -1283,4 +1313,52 @@ mlir::detail::getDefaultDiagnosticEmitFn(MLIRContext *ctx) {
 llvm::unique_function<InFlightDiagnostic()>
 mlir::detail::getDefaultDiagnosticEmitFn(const Location &loc) {
   return [=] { return emitError(loc); };
+}
+
+//===----------------------------------------------------------------------===//
+// OpcodeMap uniquing
+//===----------------------------------------------------------------------===//
+
+StorageUniquer &MLIRContext::getOpcodeUniquer() {
+  return getImpl().opcodeUniquer;
+}
+
+OpcodeMap
+OpcodeMap::getImpl(unsigned opcodeCount,
+                   ArrayRef<std::tuple<StringRef, OpcodeList>> opcodes,
+                   MLIRContext *context) {
+  auto &impl = context->getImpl();
+  auto *storage = impl.opcodeUniquer.get<OpcodeMapStorage>(
+      [&](OpcodeMapStorage *storage) { storage->context = context; },
+      opcodeCount, opcodes);
+  return OpcodeMap(storage);
+}
+
+OpcodeMap OpcodeMap::get(MLIRContext *context) {
+  return getImpl(/*opcodeCount=*/0, /*opcodes=*/{}, context);
+}
+
+OpcodeMap OpcodeMap::get(unsigned opcodeCount,
+                         ArrayRef<std::tuple<StringRef, OpcodeList>> opcodes,
+                         MLIRContext *context) {
+  return getImpl(/*opcodeCount=*/opcodeCount, /*opcodes=*/opcodes, context);
+}
+
+OpcodeList OpcodeList::getImpl(unsigned actionsCount,
+                               ArrayRef<OpcodeExpr> exprs,
+                               MLIRContext *context) {
+  auto &impl = context->getImpl();
+  auto *storage = impl.opcodeUniquer.get<OpcodeListStorage>(
+      [&](OpcodeListStorage *storage) { storage->context = context; },
+      actionsCount, exprs);
+  return OpcodeList(storage);
+}
+
+OpcodeList OpcodeList::get(MLIRContext *context) {
+  return getImpl(/*actionsCount=*/0, /*opcodes=*/{}, context);
+}
+
+OpcodeList OpcodeList::get(unsigned actionsCount, ArrayRef<OpcodeExpr> exprs,
+                           MLIRContext *context) {
+  return getImpl(/*actionsCount=*/actionsCount, /*actions=*/exprs, context);
 }

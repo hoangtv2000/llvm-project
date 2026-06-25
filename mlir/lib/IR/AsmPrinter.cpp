@@ -24,6 +24,9 @@
 #include "mlir/IR/DialectImplementation.h"
 #include "mlir/IR/DialectResourceBlobManager.h"
 #include "mlir/IR/IntegerSet.h"
+#include "mlir/IR/OpcodeExpr.h"
+#include "mlir/IR/OpcodeList.h"
+#include "mlir/IR/OpcodeMap.h"
 #include "mlir/IR/MLIRContext.h"
 #include "mlir/IR/OpImplementation.h"
 #include "mlir/IR/Operation.h"
@@ -485,6 +488,9 @@ public:
                   function_ref<void(unsigned, bool)> printValueName = nullptr);
   void printAffineConstraint(AffineExpr expr, bool isEq);
   void printIntegerSet(IntegerSet set);
+  void printOpcodeExpr(OpcodeExpr expr);
+  void printOpcodeList(OpcodeList list);
+  void printOpcodeMap(OpcodeMap map);
 
   LogicalResult pushCyclicPrinting(const void *opaquePointer);
 
@@ -2497,6 +2503,14 @@ void AsmPrinter::Impl::printAttributeImpl(Attribute attr,
     // AffineMap always elides the type.
     return;
 
+  } else if (auto opcodeMapAttr = llvm::dyn_cast<OpcodeMapAttr>(attr)) {
+    os << "opcode_map<";
+    opcodeMapAttr.getValue().print(os);
+    os << '>';
+
+    // OpcodeMap always elides the type.
+    return;
+
   } else if (auto integerSetAttr = llvm::dyn_cast<IntegerSetAttr>(attr)) {
     os << "affine_set<";
     integerSetAttr.getValue().print(os);
@@ -3334,6 +3348,52 @@ void AsmPrinter::Impl::printIntegerSet(IntegerSet set) {
   os << ')';
 }
 
+void AsmPrinter::Impl::printOpcodeExpr(OpcodeExpr expr) {
+  OpcodeExprKind kind = expr.getKind();
+  switch (kind) {
+  case OpcodeExprKind::Send: {
+    os << "op_send(" << expr.dyn_cast<OpcodeSendIdExpr>().getId() << ")";
+    break;
+  }
+  case OpcodeExprKind::Recv: {
+    os << "op_recv(" << expr.dyn_cast<OpcodeRecvIdExpr>().getId() << ")";
+    break;
+  }
+  case OpcodeExprKind::SendLiteral: {
+    os << "op_send_literal(" << expr.dyn_cast<OpcodeSendLiteralExpr>().getValue()
+       << ")";
+    break;
+  }
+  case OpcodeExprKind::SendDim: {
+    os << "op_send_dim(" << expr.dyn_cast<OpcodeSendDimExpr>().getId() << ")";
+    break;
+  }
+  case OpcodeExprKind::SendIdx: {
+    os << "op_send_idx(" << expr.dyn_cast<OpcodeSendIdxExpr>().getId() << ")";
+    break;
+  }
+  default:
+    llvm_unreachable("Unknown OpcodeExprKind during opcode_map printing.");
+    break;
+  }
+  return;
+}
+
+void AsmPrinter::Impl::printOpcodeList(OpcodeList list) {
+  os << "[";
+  interleaveComma(list.getActions(),
+                  [&](OpcodeExpr expr) { printOpcodeExpr(expr); });
+  os << "]";
+}
+
+void AsmPrinter::Impl::printOpcodeMap(OpcodeMap map) {
+  // Dimension identifiers.
+  interleaveComma(map.getOpcodes(), [&](std::tuple<StringRef, OpcodeList> kv) {
+    os << std::get<0>(kv) << " = ";
+    printOpcodeList(std::get<1>(kv));
+  });
+}
+
 //===----------------------------------------------------------------------===//
 // OperationPrinter
 //===----------------------------------------------------------------------===//
@@ -4119,6 +4179,33 @@ void AffineMap::print(raw_ostream &os) const {
 void IntegerSet::print(raw_ostream &os) const {
   AsmState state(getContext());
   AsmPrinter::Impl(os, state.getImpl()).printIntegerSet(*this);
+}
+
+void OpcodeExpr::print(raw_ostream &os) const {
+  if (!expr) {
+    os << "<<NULL OPCODE EXPR>>";
+    return;
+  }
+  AsmState state(getContext());
+  AsmPrinter::Impl(os, state.getImpl()).printOpcodeExpr(*this);
+}
+
+void OpcodeList::print(raw_ostream &os) const {
+  if (!list) {
+    os << "<<NULL OPCODE LIST>>";
+    return;
+  }
+  AsmState state(getContext());
+  AsmPrinter::Impl(os, state.getImpl()).printOpcodeList(*this);
+}
+
+void OpcodeMap::print(raw_ostream &os) const {
+  if (!map) {
+    os << "<<NULL OPCODE MAP>>";
+    return;
+  }
+  AsmState state(getContext());
+  AsmPrinter::Impl(os, state.getImpl()).printOpcodeMap(*this);
 }
 
 void Value::print(raw_ostream &os) const { print(os, OpPrintingFlags()); }

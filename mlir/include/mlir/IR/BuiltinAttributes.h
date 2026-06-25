@@ -10,6 +10,7 @@
 #define MLIR_IR_BUILTINATTRIBUTES_H
 
 #include "mlir/IR/BuiltinAttributeInterfaces.h"
+#include "mlir/IR/OpcodeMap.h"
 #include "mlir/Support/Complex.h"
 #include "llvm/ADT/APFloat.h"
 #include "llvm/ADT/Sequence.h"
@@ -17,6 +18,7 @@
 
 namespace mlir {
 class AffineMap;
+class OpcodeMap;
 class AsmResourceBlob;
 class BoolAttr;
 class BuiltinDialect;

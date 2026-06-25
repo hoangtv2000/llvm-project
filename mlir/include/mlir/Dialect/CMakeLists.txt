@@ -1,4 +1,5 @@
 add_subdirectory(Affine)
+add_subdirectory(Accel)
 add_subdirectory(AMDGPU)
 add_subdirectory(Arith)
 add_subdirectory(ArmNeon)

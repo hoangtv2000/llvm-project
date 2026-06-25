@@ -89,6 +89,9 @@
 #include "mlir/Conversion/VectorToXeGPU/VectorToXeGPU.h"
 #include "mlir/Conversion/XeGPUToXeVM/XeGPUToXeVM.h"
 #include "mlir/Conversion/XeVMToLLVM/XeVMToLLVM.h"
+#include "mlir/Conversion/LinalgToAXI4MLIR/AccelToAXI4MLIR.h"
+#include "mlir/Conversion/LinalgToAXI4MLIR/LinalgGenericToAccel.h"
+#include "mlir/Conversion/LinalgToAXI4MLIR/MatmulToAXI4MLIR.h"
 
 namespace mlir {
 

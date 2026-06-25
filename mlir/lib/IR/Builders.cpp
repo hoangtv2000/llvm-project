@@ -12,6 +12,10 @@
 #include "mlir/IR/BuiltinTypes.h"
 #include "mlir/IR/Dialect.h"
 #include "mlir/IR/IRMapping.h"
+#include "mlir/IR/BuiltinAttributes.h"
+#include "mlir/IR/OpcodeExpr.h"
+#include "mlir/IR/OpcodeList.h"
+#include "mlir/IR/OpcodeMap.h"
 #include "mlir/IR/Matchers.h"
 #include "llvm/ADT/SmallVectorExtras.h"
 #include "llvm/Support/DebugLog.h"
@@ -326,6 +330,12 @@ ArrayAttr Builder::getAffineMapArrayAttr(ArrayRef<AffineMap> values) {
   return getArrayAttr(attrs);
 }
 
+ArrayAttr Builder::getOpcodeMapArrayAttr(ArrayRef<OpcodeMap> values) {
+  auto attrs = llvm::to_vector<8>(llvm::map_range(
+      values, [](OpcodeMap v) -> Attribute { return OpcodeMapAttr::get(v); }));
+  return getArrayAttr(attrs);
+}
+
 TypedAttr Builder::getZeroAttr(Type type) {
   if (llvm::isa<FloatType>(type))
     return getFloatAttr(type, 0.0);
@@ -416,6 +426,16 @@ AffineMap Builder::getShiftedAffineMap(AffineMap map, int64_t shift) {
     shiftedResults.push_back(resultExpr + shift);
   return AffineMap::get(map.getNumDims(), map.getNumSymbols(), shiftedResults,
                         context);
+}
+
+//===----------------------------------------------------------------------===//
+// Opcode Expressions, OpcodeLists, Opcode Maps
+//===----------------------------------------------------------------------===//
+
+OpcodeMap Builder::getEmptyOpcodeMap() { return OpcodeMap::get(context); }
+OpcodeMap
+Builder::getOpcodeMap(ArrayRef<std::tuple<StringRef, OpcodeList>> opcodes) {
+  return OpcodeMap::get(opcodes.size(), opcodes, context);
 }
 
 //===----------------------------------------------------------------------===//

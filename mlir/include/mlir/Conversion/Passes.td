@@ -1725,4 +1725,137 @@ def ConvertXeGPUToXeVMPass : Pass<"convert-xegpu-to-xevm"> {
   ];
 }
 
+//===----------------------------------------------------------------------===//
+// MatmulToAXI4MLIR
+//===----------------------------------------------------------------------===//
+
+def AXI4MLIRDMAOptions {
+  list<Option> options = [
+    Option<"dmaAddress", "dma-address", "unsigned", /*default=*/"1077936128",
+           "DMA address">,
+    Option<"dmaInputAddress", "dma-input-address", "unsigned", /*default=*/"369098752",
+           "DMA input buffer address">,
+    Option<"dmaInputBufferSize", "dma-input-buffer-size", "unsigned", /*default=*/"65536",
+           "DMA input buffer address">,
+    Option<"dmaOutputAddress", "dma-output-address", "unsigned", /*default=*/"373293056",
+           "DMA output buffer address">,
+    Option<"dmaOutputBufferSize", "dma-output-buffer-size", "unsigned", /*default=*/"65536",
+           "DMA output buffer address">,
+  ];
+}
+
+def AXI4MLIRFlowOptions {
+  list<Option> options = [
+    Option<"flowCpuAcc", "flow-cpu-accumulation", "bool", /*default=*/"false",
+           "Controls generation of code for CPU accumulation of accel.recv ops."
+           "Overrides acc-on-cpu, genering code for every accel.recv">,
+    ListOption<"accOnCpu", "acc-on-cpu", "unsigned", 
+               "Index of buffers to generate code to accumulate on the CPU.",
+               "llvm::cl::ZeroOrMore">,
+    Option<"numberOfCaches", "number-of-caches", "unsigned", /*default=*/"2",
+           "Number of cache levels in the hierachy for CPU tiling purposes. "
+           "Default: 2. "
+           "Example number-of-caches=2: MEM->L2->L1->Accelerator">,
+    ListOption<"cacheSizes", "cache-sizes", "unsigned", 
+              "Cache sizes in KB. One size per level. "
+              "Example number-of-caches=2 cache-size=512,64",
+              "llvm::cl::ZeroOrMore">,
+    ListOption<"tileSizes", "tile-sizes", "unsigned", 
+               "Tile sizes. Three sizes per cache level. "
+               "Example number-of-caches=1 tile-sizes=12,12,12",
+               "llvm::cl::ZeroOrMore">,
+    ListOption<"loopPermutation", "loop-permutation", "unsigned", 
+               "Permute loop order. Example mnk -> mkn permutation-map=0,2,1",
+               "llvm::cl::ZeroOrMore">,
+    Option<"elementSize", "element-size", "unsigned", /*default=*/"4",
+           "Element size in Bytes. Default: 4">,
+  ];
+}
+
+def AXI4MLIRAcceleratorOptions {
+  list<Option> options = [
+    Option<"accelSize", "accel-tile-size", "unsigned", /*default=*/"4",
+           "Use this tile size for all loops">,
+    ListOption<"accelSizes", "accel-tile-sizes", "unsigned", 
+               "Tile sizes for accelerator. Must match the permutation map. "
+               "Example accel-tile-sizes=16,8,4",
+               "llvm::cl::ZeroOrMore">,
+  ];
+}
+
+def AXI4MLIRAnchorOptions {
+  list<Option> options = [
+    Option<"anchorFuncName", "anchor-func", "std::string", /*default=*/"",
+      "Which func op is the anchor to latch on.">,
+    Option<"anchorOpName", "anchor-op", "std::string", /*default=*/"",
+      "Which linalg op within the func is the anchor to latch on.">,
+    Option<"anchorFilterName", "anchor-filter", "std::string", /*default=*/"",
+      "Only trigger on LinalgOps with attribute __accel_transform__=<string>.">,
+  ];
+}
+
+def AXI4MLIROpcodeOptions {
+  list<Option> options = [
+    Option<"opcodeMap", "opcode-map", "std::string", /*default=*/"",
+      "A string representing the dictionary that maps opcodes to transfers.">,
+    Option<"initFlow", "init-flow", "std::string", /*default=*/"",
+      "A string representing a list of opcodes using the opcode-map."
+      "These opcodes will be sent once per matched operation.">,
+    Option<"opcodeFlow", "opcode-flow", "std::string", /*default=*/"",
+      "A string representing the flow of opcodes using the opcode-map."
+      "These opcodes will be sent several times in the inner loops.">,
+  ];
+}
+
+def ConvertMatmulToAXI4MLIR : Pass<"test-matmul-to-axi4mlir", "ModuleOp"> {
+  let summary = "Convert Linalg Matmul into driver to accelerator";
+  let constructor = "mlir::createConvertMatmulToAXI4MLIRPass()";
+  let dependentDialects = [
+    "affine::AffineDialect",
+    "memref::MemRefDialect",
+    "scf::SCFDialect",
+    "LLVM::LLVMDialect",
+  ];
+  let options = [
+    Option<"accelSize", "accel-tile-size", "unsigned", /*default=*/"4",
+           "Use this tile size for all loops">,
+  ] # AXI4MLIRDMAOptions.options # AXI4MLIRFlowOptions.options;
+}
+
+//===----------------------------------------------------------------------===//
+// LinalgToAXI4MLIR
+//===----------------------------------------------------------------------===//
+def ConvertLinalgGenericToAccel : Pass<"test-generic-to-accel", "ModuleOp"> {
+  let summary = "Convert Linalg Generic Accel Ops";
+  let constructor = "mlir::createConvertLinalgGenericToAccelPass()";
+  let dependentDialects = [
+    "affine::AffineDialect",
+    "memref::MemRefDialect",
+    "accel::AccelDialect",
+    "scf::SCFDialect",
+    "LLVM::LLVMDialect",
+  ];
+  
+  let options = [] # AXI4MLIRDMAOptions.options 
+                   # AXI4MLIRFlowOptions.options 
+                   # AXI4MLIRAcceleratorOptions.options 
+                   # AXI4MLIRAnchorOptions.options
+                   # AXI4MLIROpcodeOptions.options;
+}
+
+//===----------------------------------------------------------------------===//
+// AccelToAXI4MLIR
+//===----------------------------------------------------------------------===//
+
+def ConvertAccelToAXI4MLIR : Pass<"test-accel-to-axi4mlir", "ModuleOp"> {
+  let summary = "Convert accel ops into AXI4MLIR runtime calls";
+  let constructor = "mlir::createConvertAccelToAXI4MLIRPass()";
+  let dependentDialects = [
+    "affine::AffineDialect",
+    "memref::MemRefDialect",
+    "scf::SCFDialect",
+    "LLVM::LLVMDialect",
+  ];
+}
+
 #endif // MLIR_CONVERSION_PASSES

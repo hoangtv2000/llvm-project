@@ -343,6 +343,24 @@ public:
                           function_ref<ParseResult(bool)> parseElement);
 
   //===--------------------------------------------------------------------===//
+  // Opcode Parsing
+  //===--------------------------------------------------------------------===//
+
+  /// Parse a reference to either an opcode map, or an integer set.
+  ParseResult parseOpcodeMapReference(OpcodeMap &map);
+
+  /// Parse an OpcodeMap where the dim and symbol identifiers are SSA ids.
+  ParseResult
+  parseOpcodeMapOfSSAIds(OpcodeMap &map,
+                         function_ref<ParseResult(bool)> parseElement,
+                         Delimiter delimiter);
+
+  /// Parse an OpcodeExpr where dim and symbol identifiers are SSA ids.
+  ParseResult
+  parseOpcodeExprOfSSAIds(OpcodeExpr &expr,
+                          function_ref<ParseResult(bool)> parseElement);
+
+  //===--------------------------------------------------------------------===//
   // Code Completion
   //===--------------------------------------------------------------------===//
 

@@ -16,6 +16,7 @@
 namespace mlir {
 
 class AffineExpr;
+class OpcodeExpr;
 class IRMapping;
 class UnknownLoc;
 class FileLineColLoc;
@@ -44,6 +45,9 @@ class DenseElementsAttr;
 class DenseIntElementsAttr;
 class AffineMapAttr;
 class AffineMap;
+class OpcodeMapAttr;
+class OpcodeMap;
+class OpcodeList;
 class UnitAttr;
 
 /// This class is a general helper class for creating context-global objects
@@ -163,6 +167,7 @@ public:
   DenseF64ArrayAttr getDenseF64ArrayAttr(ArrayRef<double> values);
 
   ArrayAttr getAffineMapArrayAttr(ArrayRef<AffineMap> values);
+  ArrayAttr getOpcodeMapArrayAttr(ArrayRef<OpcodeMap> values);
   ArrayAttr getBoolArrayAttr(ArrayRef<bool> values);
   ArrayAttr getI32ArrayAttr(ArrayRef<int32_t> values);
   ArrayAttr getI64ArrayAttr(ArrayRef<int64_t> values);
@@ -199,6 +204,10 @@ public:
   /// Eg: input: (d0, d1)[s0] -> (d0, d1 + s0), shift = 2
   ///   returns:    (d0, d1)[s0] -> (d0 + 2, d1 + s0 + 2)
   AffineMap getShiftedAffineMap(AffineMap map, int64_t shift);
+
+  // Special cases of Opcode maps
+  OpcodeMap getEmptyOpcodeMap();
+  OpcodeMap getOpcodeMap(ArrayRef<std::tuple<StringRef, OpcodeList>> opcodes);
 
 protected:
   MLIRContext *context;

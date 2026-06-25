@@ -59,6 +59,17 @@ Attribute Parser::parseAttribute(Type type) {
       return Attribute();
     return AffineMapAttr::get(map);
   }
+  // Parse an OpcodeMap attribute.
+  // opcode_dict  ::= `opcode_map` `<` opcode-entry (`,` opcode-entry)* `>`
+  case Token::kw_opcode_map: {
+    consumeToken(Token::kw_opcode_map);
+
+    OpcodeMap map;
+    if (parseOpcodeMapReference(map)) {
+      return Attribute();
+    }
+    return OpcodeMapAttr::get(map);
+  }
   case Token::kw_affine_set: {
     consumeToken(Token::kw_affine_set);
 
@@ -253,6 +264,7 @@ OptionalParseResult Parser::parseOptionalAttribute(Attribute &attribute,
   case Token::kw_affine_set:
   case Token::kw_dense:
   case Token::kw_dense_resource:
+  case Token::kw_opcode_map:
   case Token::kw_false:
   case Token::kw_loc:
   case Token::kw_sparse:

@@ -6,6 +6,7 @@ add_mlir_library(MLIRAsmParser
   Lexer.cpp
   LocationParser.cpp
   Parser.cpp
+  OpcodeParser.cpp
   Token.cpp
   TypeParser.cpp
 
