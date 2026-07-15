@@ -89,9 +89,22 @@
 #include "mlir/Conversion/VectorToXeGPU/VectorToXeGPU.h"
 #include "mlir/Conversion/XeGPUToXeVM/XeGPUToXeVM.h"
 #include "mlir/Conversion/XeVMToLLVM/XeVMToLLVM.h"
-#include "mlir/Conversion/LinalgToAXI4MLIR/AccelToAXI4MLIR.h"
-#include "mlir/Conversion/LinalgToAXI4MLIR/LinalgGenericToAccel.h"
-#include "mlir/Conversion/LinalgToAXI4MLIR/MatmulToAXI4MLIR.h"
+namespace mlir {
+class ModuleOp;
+template <typename T> class OperationPass;
+std::unique_ptr<OperationPass<ModuleOp>> createConvertAccelToAXI4MLIRPass();
+std::unique_ptr<OperationPass<ModuleOp>> createConvertLinalgGenericToAccelPass();
+std::unique_ptr<OperationPass<ModuleOp>> createConvertMatmulToAXI4MLIRPass();
+std::unique_ptr<OperationPass<ModuleOp>> createHoistAccelRecvPass();
+std::unique_ptr<OperationPass<ModuleOp>> createDoubleBufferingRecvPass();
+std::unique_ptr<OperationPass<ModuleOp>> createStaticPadGemmOpPass();
+
+std::unique_ptr<OperationPass<ModuleOp>> createConvertAccelToFX1Pass();
+std::unique_ptr<OperationPass<ModuleOp>> createConvertLinalgGenericToFX1Pass();
+std::unique_ptr<OperationPass<ModuleOp>> createConvertMatmulToFX1Pass();
+std::unique_ptr<OperationPass<ModuleOp>> createHoistFX1RecvPass();
+std::unique_ptr<OperationPass<ModuleOp>> createDoubleBufferingFX1RecvPass();
+}
 
 namespace mlir {
 

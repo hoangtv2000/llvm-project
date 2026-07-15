@@ -103,3 +103,23 @@ void mlir::registerAllPasses() {
   gpu::registerGPUToROCDLPipeline();
   gpu::registerGPUToXeVMPipeline();
 }
+
+// Provide weak dummy implementations for out-of-tree passes defined in Passes.td
+// so that libMLIRRegisterAllPasses can link successfully without them.
+#define DUMMY_PASS(NAME) \
+  __attribute__((weak)) std::unique_ptr<OperationPass<ModuleOp>> create##NAME() { return nullptr; }
+
+namespace mlir {
+DUMMY_PASS(ConvertAccelToAXI4MLIRPass)
+DUMMY_PASS(ConvertLinalgGenericToAccelPass)
+DUMMY_PASS(ConvertMatmulToAXI4MLIRPass)
+DUMMY_PASS(HoistAccelRecvPass)
+DUMMY_PASS(DoubleBufferingRecvPass)
+DUMMY_PASS(StaticPadGemmOpPass)
+
+DUMMY_PASS(ConvertAccelToFX1Pass)
+DUMMY_PASS(ConvertLinalgGenericToFX1Pass)
+DUMMY_PASS(ConvertMatmulToFX1Pass)
+DUMMY_PASS(HoistFX1RecvPass)
+DUMMY_PASS(DoubleBufferingFX1RecvPass)
+} // namespace mlir

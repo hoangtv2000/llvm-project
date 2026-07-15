@@ -1780,6 +1780,10 @@ def AXI4MLIRAcceleratorOptions {
                "Tile sizes for accelerator. Must match the permutation map. "
                "Example accel-tile-sizes=16,8,4",
                "llvm::cl::ZeroOrMore">,
+    Option<"aBufferSize", "a-buffer-size", "unsigned", /*default=*/"0",
+           "Hardware SRAM buffer size for operand A. Set to 0 to disable check">,
+    Option<"bBufferSize", "b-buffer-size", "unsigned", /*default=*/"0",
+           "Hardware SRAM buffer size for operand B. Set to 0 to disable check">,
   ];
 }
 
@@ -1804,6 +1808,20 @@ def AXI4MLIROpcodeOptions {
     Option<"opcodeFlow", "opcode-flow", "std::string", /*default=*/"",
       "A string representing the flow of opcodes using the opcode-map."
       "These opcodes will be sent several times in the inner loops.">,
+  ];
+}
+
+def AXI4MLIRSchedulingOptions {
+  list<Option> options = [
+    Option<"enableHoistRecv", "enable-hoist-recv", "bool", /*default=*/"true",
+           "Enable hoisting of accel.recv(C) out of K-loop when safe (x_h). "
+           "Reduces recv count from N_tile to N_M * N_N.">,
+    Option<"enableFullInSRAM", "enable-full-in-sram", "bool", /*default=*/"true",
+           "Enable full in-SRAM load strategy (x_s): load entire A/B tensors "
+           "once if they fit in SRAM buffers. Falls back to per-tile if not.">,
+    Option<"enableDoubleBuffer", "enable-double-buffer", "bool", /*default=*/"false",
+           "Enable double-buffering of accel.recv (x_d): overlap DMA recv "
+           "with compute using ping-pong allocation.">,
   ];
 }
 
@@ -1840,7 +1858,8 @@ def ConvertLinalgGenericToAccel : Pass<"test-generic-to-accel", "ModuleOp"> {
                    # AXI4MLIRFlowOptions.options 
                    # AXI4MLIRAcceleratorOptions.options 
                    # AXI4MLIRAnchorOptions.options
-                   # AXI4MLIROpcodeOptions.options;
+                   # AXI4MLIROpcodeOptions.options
+                   # AXI4MLIRSchedulingOptions.options;
 }
 
 //===----------------------------------------------------------------------===//
@@ -1856,6 +1875,101 @@ def ConvertAccelToAXI4MLIR : Pass<"test-accel-to-axi4mlir", "ModuleOp"> {
     "scf::SCFDialect",
     "LLVM::LLVMDialect",
   ];
+}
+
+def HoistAccelRecv : Pass<"hoist-accel-recv", "ModuleOp"> {
+  let summary = "Hoist accel.recv ops out of K-loop when index is K-invariant";
+  let constructor = "mlir::createHoistAccelRecvPass()";
+  let dependentDialects = [
+    "accel::AccelDialect",
+    "scf::SCFDialect",
+    "memref::MemRefDialect",
+  ];
+}
+
+def DoubleBufferingRecv : Pass<"double-buffer-recv", "ModuleOp"> {
+  let summary = "Double-buffer accel.recv ops using software pipelining";
+  let constructor = "mlir::createDoubleBufferingRecvPass()";
+  let dependentDialects = [
+    "accel::AccelDialect",
+    "scf::SCFDialect",
+    "memref::MemRefDialect",
+  ];
+}
+
+//===----------------------------------------------------------------------===//
+// LinalgToFX1
+//===----------------------------------------------------------------------===//
+def ConvertLinalgGenericToFX1 : Pass<"test-generic-to-fx1", "ModuleOp"> {
+  let summary = "Convert Linalg Generic Accel Ops for FX1";
+  let constructor = "mlir::createConvertLinalgGenericToFX1Pass()";
+  let dependentDialects = [
+    "affine::AffineDialect",
+    "memref::MemRefDialect",
+    "accel::AccelDialect",
+    "scf::SCFDialect",
+    "LLVM::LLVMDialect",
+  ];
+  
+  let options = [] # AXI4MLIRDMAOptions.options 
+                   # AXI4MLIRFlowOptions.options 
+                   # AXI4MLIRAcceleratorOptions.options 
+                   # AXI4MLIRAnchorOptions.options
+                   # AXI4MLIROpcodeOptions.options
+                   # AXI4MLIRSchedulingOptions.options;
+}
+
+//===----------------------------------------------------------------------===//
+// AccelToFX1
+//===----------------------------------------------------------------------===//
+
+def ConvertAccelToFX1 : Pass<"convert-accel-to-fx1", "ModuleOp"> {
+  let summary = "Convert accel ops into FX1 runtime calls";
+  let constructor = "mlir::createConvertAccelToFX1Pass()";
+  let dependentDialects = [
+    "affine::AffineDialect",
+    "memref::MemRefDialect",
+    "scf::SCFDialect",
+    "LLVM::LLVMDialect",
+  ];
+}
+
+def HoistFX1Recv : Pass<"hoist-fx1-recv", "ModuleOp"> {
+  let summary = "Hoist accel.recv ops out of K-loop when index is K-invariant for FX1";
+  let constructor = "mlir::createHoistFX1RecvPass()";
+  let dependentDialects = [
+    "accel::AccelDialect",
+    "scf::SCFDialect",
+    "memref::MemRefDialect",
+  ];
+}
+
+def DoubleBufferingFX1Recv : Pass<"double-buffer-fx1-recv", "ModuleOp"> {
+  let summary = "Double-buffer accel.recv ops using software pipelining for FX1";
+  let constructor = "mlir::createDoubleBufferingFX1RecvPass()";
+  let dependentDialects = [
+    "accel::AccelDialect",
+    "scf::SCFDialect",
+    "memref::MemRefDialect",
+  ];
+}
+
+def ConvertMatmulToFX1 : Pass<"test-matmul-to-fx1", "ModuleOp"> {
+  let summary = "Convert Linalg Matmul into driver to accelerator for FX1";
+  let constructor = "mlir::createConvertMatmulToFX1Pass()";
+  let dependentDialects = [
+    "affine::AffineDialect",
+    "memref::MemRefDialect",
+    "accel::AccelDialect",
+    "scf::SCFDialect",
+    "LLVM::LLVMDialect",
+  ];
+  let options = [] # AXI4MLIRDMAOptions.options 
+                   # AXI4MLIRFlowOptions.options 
+                   # AXI4MLIRAcceleratorOptions.options 
+                   # AXI4MLIRAnchorOptions.options
+                   # AXI4MLIROpcodeOptions.options
+                   # AXI4MLIRSchedulingOptions.options;
 }
 
 #endif // MLIR_CONVERSION_PASSES
